@@ -5,7 +5,7 @@
 <p align="center"><strong>Engenharia de Software · UCB · Brasília, DF</strong></p>
 
 <p align="center">
-<a href="https://github.com/JoaoAlbernaz1"><img src="./.github/assets/readme-aura-component-1-e4138a3b.svg" width="123" height="44" /></a><a href="https://www.linkedin.com/in/joaooalbernaz/"><img src="./.github/assets/readme-aura-component-2-6b7adb54.svg" width="138" height="44" /></a><a href="https://huggingface.co/JOAOOALBERNAZ"><img src="./.github/assets/readme-aura-component-3-315e1a2a.svg" width="169" height="44" /></a><a href="https://www.kaggle.com/joaoalbernaz"><img src="./.github/assets/readme-aura-component-4-92f70b13.svg" width="125" height="44" /></a><a href="mailto:joaovictoralbernaz@gmail.com"><img src="./.github/assets/readme-aura-component-5-f4fdd123.svg" width="117" height="44" /></a>
+<a href="https://github.com/JoaoAlbernaz1"><img src="./.github/assets/readme-aura-component-1-e4138a3b.svg" width="123" height="44" /></a><a href="https://www.linkedin.com/in/joaooalbernaz/"><img src="./.github/assets/readme-aura-component-2-1345baba.svg" width="138" height="44" /></a><a href="https://huggingface.co/JOAOOALBERNAZ"><img src="./.github/assets/readme-aura-component-3-96e6586b.svg" width="169" height="44" /></a><a href="https://www.kaggle.com/joaoalbernaz"><img src="./.github/assets/readme-aura-component-4-92f70b13.svg" width="125" height="44" /></a><a href="mailto:joaovictoralbernaz@gmail.com"><img src="./.github/assets/readme-aura-component-5-f4fdd123.svg" width="117" height="44" /></a>
 </p>
 
 Desenvolvo **produtos de software com IA aplicada**, conectando **LLMs, automações, APIs, bancos de dados e testes**. Trabalho do protótipo à arquitetura e busco evidências reproduzíveis para avaliar cada entrega.
@@ -17,7 +17,7 @@ Desenvolvo **produtos de software com IA aplicada**, conectando **LLMs, automaç
 #### 01 — UniMove · Aplicativo, API e painel administrativo
 
 <p align="center">
-<a href="https://github.com/JoaoAlbernaz1/UniMove"><img src="./.github/assets/readme-aura-component-6-14ede7af.svg" width="144" height="44" /></a>
+<a href="https://github.com/JoaoAlbernaz1/UniMove"><img src="./.github/assets/readme-aura-component-6-6c749423.svg" width="144" height="44" /></a>
 </p>
 
 **Problema:** facilitar a oferta e a busca de caronas para a comunidade universitária, com fluxos distintos de estudantes e administradores.\
@@ -54,7 +54,7 @@ Desenvolvo **produtos de software com IA aplicada**, conectando **LLMs, automaç
 <sub>Os projetos abaixo continuam no portfólio. Os botões Aura levam ao código público disponível.</sub>
 
 <p align="center">
-<a href="https://github.com/JoaoAlbernaz1/seuconviteia"><img src="./.github/assets/readme-aura-component-8-e9c18d5b.svg" width="177" height="44" /></a><a href="https://github.com/JoaoAlbernaz1/ddr5-radar"><img src="./.github/assets/readme-aura-component-9-ecdc2cca.svg" width="154" height="44" /></a><a href="https://github.com/JoaoAlbernaz1/dashboard-onibus-df"><img src="./.github/assets/readme-aura-component-10-cd6b1b39.svg" width="151" height="44" /></a>
+<a href="https://github.com/JoaoAlbernaz1/seuconviteia"><img src="./.github/assets/readme-aura-component-8-153810dd.svg" width="177" height="44" /></a><a href="https://github.com/JoaoAlbernaz1/ddr5-radar"><img src="./.github/assets/readme-aura-component-9-d9ff8ca6.svg" width="154" height="44" /></a><a href="https://github.com/JoaoAlbernaz1/dashboard-onibus-df"><img src="./.github/assets/readme-aura-component-10-c4699bf9.svg" width="151" height="44" /></a>
 </p>
 
 **05 — [SeuConvite IA](https://github.com/JoaoAlbernaz1/seuconviteia)** · SaaS para convites digitais, sites de eventos e gestão multi-tenant. **Next.js, TypeScript, Prisma/PostgreSQL, autenticação e testes**. *Em desenvolvimento.* [Prévia hospedada](https://seuconviteia.vercel.app)
