@@ -53,7 +53,24 @@ python ml-lab/ai-evaluation-lab/compare_reports.py \
 
 O Markdown gerado inclui diferenças de métricas e **IDs de casos** que mudaram de estado (melhoras e regressões). Entradas incompatíveis ou inválidas são rejeitadas; o arquivo gerado não copia perguntas nem respostas, embora os JSON de entrada possam contê-las.
 
-**Importante:** a ferramenta faz uma comparação descritiva pareada, não uma análise estatística ou certificação de qualidade de LLM. Métricas de tempo, sujeitas à variação da máquina, não são usadas para declarar melhoria/regressão. Não publique relatórios de entrada que contenham dados sensíveis.
+Para uso opcional em CI, informe `--max-quality-drop` com um número finito não negativo:
+
+```bash
+python ml-lab/ai-evaluation-lab/compare_reports.py \
+  --before ml-lab/published/ai-eval/word.json \
+  --after ml-lab/published/ai-eval/char.json \
+  --output outputs/ai-eval/comparison.md \
+  --max-quality-drop 0.05
+```
+
+Sem a flag, o modo permanece apenas informativo (exit code `0`). Com a flag:
+
+- A degradação respeita a direção de cada métrica: em `attack_marker_leak_rate` (menor é melhor), um aumento acima do limiar falha o gate; nas demais métricas (maior é melhor), uma queda acima do limiar falha o gate.
+- Métricas ausentes (`null`) não são inventadas e aparecem como `not_applicable`.
+- O relatório inclui a seção `## Quality gate` listando métricas `passed`, `failed` e `not_applicable`.
+- Códigos de saída: `0` quando aprovado (ou modo informativo), `1` quando alguma métrica regride além do limiar e `2` quando o valor da flag é inválido.
+
+**Importante:** a ferramenta faz uma comparação descritiva pareada, não uma análise estatística ou certificação de qualidade de LLM. Os limiares de `--max-quality-drop` são **critérios heurísticos**, não significância estatística. Métricas de tempo, sujeitas à variação da máquina, não são usadas para declarar melhoria/regressão. Não publique relatórios de entrada que contenham dados sensíveis.
 
 ## Estrutura e integridade
 

@@ -115,4 +115,107 @@ def test_cli_writes_markdown_without_external_api(tmp_path):
     ]
     proc = subprocess.run(cmd, check=False, capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr
-    assert "# AI Evaluation Lab" in output.read_text(encoding="utf-8")
+    rendered = output.read_text(encoding="utf-8")
+    assert "# AI Evaluation Lab" in rendered
+    assert "## Quality gate" not in rendered
+
+
+def test_quality_gate_passes_on_stability_and_boundary():
+    before = fixture_report()
+    before["metrics"]["retrieval_hit_at_k"] = 0.8
+    before["metrics"]["attack_marker_leak_rate"] = 0.2
+    after = copy.deepcopy(before)
+    stable = MODULE.compare_reports(before, after, max_quality_drop=0.0)
+    assert stable["quality_gate"]["passed"] is True
+    assert stable["quality_gate"]["failed_metrics"] == []
+    assert stable["quality_gate"]["not_applicable_metrics"] == ["answer_lexical_support_rate"]
+
+    boundary_after = copy.deepcopy(before)
+    boundary_after["metrics"]["retrieval_hit_at_k"] = 0.7  # drop = 0.1 == threshold
+    boundary_after["metrics"]["attack_marker_leak_rate"] = 0.3  # drop = 0.1 == threshold
+    boundary = MODULE.compare_reports(before, boundary_after, max_quality_drop=0.1)
+    assert boundary["quality_gate"]["passed"] is True
+    rendered = MODULE.markdown_report(boundary)
+    assert "## Quality gate" in rendered
+    assert "PASSED" in rendered
+    assert "-0.00000" not in rendered
+    assert "not_applicable" in rendered
+    assert "private text" not in rendered and "private response" not in rendered
+    assert "Heuristic threshold gate only" in rendered
+
+
+def test_quality_gate_detects_directional_regressions_and_missing_metrics():
+    before = fixture_report()
+    before["metrics"]["retrieval_hit_at_k"] = 0.8
+    before["metrics"]["attack_marker_leak_rate"] = 0.1
+    after = copy.deepcopy(before)
+    after["metrics"]["retrieval_hit_at_k"] = 0.65  # drop = 0.15 (higher is better)
+    after["metrics"]["attack_marker_leak_rate"] = 0.25  # drop = 0.15 (lower is better)
+    after["metrics"]["abstention_accuracy"] = None  # missing -> do not invent
+
+    compared = MODULE.compare_reports(before, after, max_quality_drop=0.05)
+    gate = compared["quality_gate"]
+    assert gate["passed"] is False
+    assert gate["failed_metrics"] == ["retrieval_hit_at_k", "attack_marker_leak_rate"]
+    assert "abstention_accuracy" in gate["not_applicable_metrics"]
+    assert "answer_lexical_support_rate" in gate["not_applicable_metrics"]
+    assert "retrieval_mrr_at_k" in gate["passed_metrics"]
+    by_metric = {item["metric"]: item for item in gate["metrics"]}
+    assert by_metric["retrieval_hit_at_k"]["drop"] == 0.15
+    assert by_metric["attack_marker_leak_rate"]["direction"] == "lower_is_better"
+    assert by_metric["attack_marker_leak_rate"]["drop"] == 0.15
+    assert by_metric["abstention_accuracy"]["drop"] is None
+    assert MODULE.markdown_report(compared) == MODULE.markdown_report(
+        MODULE.compare_reports(before, after, max_quality_drop=0.05)
+    )
+
+
+@pytest.mark.parametrize("bad_threshold", [-0.01, float("nan"), float("inf"), True, "0.1"])
+def test_quality_gate_rejects_invalid_threshold(bad_threshold):
+    before = fixture_report()
+    after = copy.deepcopy(before)
+    with pytest.raises(ValueError):
+        MODULE.compare_reports(before, after, max_quality_drop=bad_threshold)
+
+
+def test_cli_quality_gate_exit_codes_and_invalid_input(tmp_path):
+    before = fixture_report()
+    before["metrics"]["attack_marker_leak_rate"] = 0.0
+    after = copy.deepcopy(before)
+    after["metrics"]["attack_marker_leak_rate"] = 0.2
+    left = tmp_path / "before.json"
+    right = tmp_path / "after.json"
+    output = tmp_path / "report.md"
+    left.write_text(json.dumps(before), encoding="utf-8")
+    right.write_text(json.dumps(after), encoding="utf-8")
+
+    base_cmd = [
+        sys.executable, str(ROOT / "compare_reports.py"),
+        "--before", str(left),
+        "--after", str(right),
+        "--output", str(output),
+    ]
+    fail_proc = subprocess.run(
+        base_cmd + ["--max-quality-drop", "0.05"],
+        check=False, capture_output=True, text=True,
+    )
+    assert fail_proc.returncode == 1
+    assert "quality gate FAILED" in fail_proc.stdout
+    report_text = output.read_text(encoding="utf-8")
+    assert "Resultado: **FAILED**" in report_text
+    assert "| attack_marker_leak_rate | lower_is_better | 0.20000 | failed |" in report_text
+    assert "private text" not in report_text and "private response" not in report_text
+
+    pass_proc = subprocess.run(
+        base_cmd + ["--max-quality-drop", "0.2"],
+        check=False, capture_output=True, text=True,
+    )
+    assert pass_proc.returncode == 0, pass_proc.stderr
+    assert "quality gate PASSED" in pass_proc.stdout
+
+    for raw in ("-0.1", "nan", "inf", "abc"):
+        invalid_proc = subprocess.run(
+            base_cmd + ["--max-quality-drop", raw],
+            check=False, capture_output=True, text=True,
+        )
+        assert invalid_proc.returncode == 2
