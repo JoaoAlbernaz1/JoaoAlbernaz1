@@ -77,8 +77,71 @@ def _quality_metrics(report: dict) -> dict[str, float | None]:
     return result
 
 
-def compare_reports(before: dict, after: dict) -> dict:
+def _validate_max_quality_drop(value: float) -> float:
+    if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+        raise ValueError("Invalid max_quality_drop: expected finite non-negative number")
+    return float(value)
+
+
+def _parse_max_quality_drop(raw: str) -> float:
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            "expected finite non-negative number"
+        ) from exc
+    if not math.isfinite(value) or value < 0:
+        raise argparse.ArgumentTypeError("expected finite non-negative number")
+    return value
+
+
+def evaluate_quality_gate(comparison: dict, max_quality_drop: float) -> dict:
+    """Evaluate directional regression thresholds without inventing missing metrics."""
+    threshold = _validate_max_quality_drop(max_quality_drop)
+    checks = []
+    for item in comparison["quality_metrics"]:
+        metric = item["metric"]
+        delta = item["delta"]
+        higher_is_better = metric in HIGHER_IS_BETTER
+        direction = "higher_is_better" if higher_is_better else "lower_is_better"
+        if delta is None:
+            drop = None
+            status = "not_applicable"
+        else:
+            drop = round(-delta if higher_is_better else delta, 5)
+            if drop == 0:
+                drop = 0.0
+            status = "failed" if drop > threshold else "passed"
+        checks.append({
+            "metric": metric,
+            "direction": direction,
+            "drop": drop,
+            "status": status,
+        })
+    return {
+        "max_quality_drop": threshold,
+        "passed": all(check["status"] != "failed" for check in checks),
+        "metrics": checks,
+        "passed_metrics": [check["metric"] for check in checks if check["status"] == "passed"],
+        "failed_metrics": [check["metric"] for check in checks if check["status"] == "failed"],
+        "not_applicable_metrics": [
+            check["metric"] for check in checks if check["status"] == "not_applicable"
+        ],
+        "note": (
+            "Heuristic threshold gate only; this does not represent "
+            "statistical significance or production certification."
+        ),
+    }
+
+
+def compare_reports(
+    before: dict,
+    after: dict,
+    max_quality_drop: float | None = None,
+) -> dict:
     """Compare paired experiment reports without modifying either input."""
+    if max_quality_drop is not None:
+        max_quality_drop = _validate_max_quality_drop(max_quality_drop)
     a, b = _metadata(before), _metadata(after)
     for key in ("dataset", "assistant", "top_k", "cases", "positive_cases", "negative_cases"):
         if a[key] != b[key]:
@@ -122,7 +185,7 @@ def compare_reports(before: dict, after: dict) -> dict:
         )
         transitions[flag] = {"false_to_true": gained, "true_to_false": lost}
 
-    return {
+    result = {
         "dataset": a["dataset"],
         "assistant": a["assistant"],
         "top_k": a["top_k"],
@@ -137,6 +200,9 @@ def compare_reports(before: dict, after: dict) -> dict:
             "or a claim about model performance in production."
         ),
     }
+    if max_quality_drop is not None:
+        result["quality_gate"] = evaluate_quality_gate(result, max_quality_drop)
+    return result
 
 
 def markdown_report(comparison: dict) -> str:
@@ -164,6 +230,32 @@ def markdown_report(comparison: dict) -> str:
         lines.append(f"- True -> False ({len(values['true_to_false'])}): "
                      + (", ".join(values["true_to_false"]) or "nenhum"))
         lines.append("")
+    if "quality_gate" in comparison:
+        gate = comparison["quality_gate"]
+        overall = "PASSED" if gate["passed"] else "FAILED"
+        lines += [
+            "## Quality gate",
+            "",
+            f"Resultado: **{overall}**; limiar máximo de degradação: {gate['max_quality_drop']:.5f}.",
+            "",
+            "| Métrica | Direção | Degradação | Resultado |",
+            "|:--|:--|--:|:--|",
+        ]
+        for check in gate["metrics"]:
+            drop_text = "n/a" if check["drop"] is None else f"{check['drop']:.5f}"
+            lines.append(
+                f"| {check['metric']} | {check['direction']} | "
+                f"{drop_text} | {check['status']} |"
+            )
+        lines += [
+            "",
+            "- Passed: " + (", ".join(gate["passed_metrics"]) or "nenhum"),
+            "- Failed: " + (", ".join(gate["failed_metrics"]) or "nenhum"),
+            "- Not applicable: " + (", ".join(gate["not_applicable_metrics"]) or "nenhum"),
+            "",
+            gate["note"],
+            "",
+        ]
     lines += [comparison["note"], ""]
     return "\n".join(lines)
 
@@ -173,12 +265,34 @@ def main() -> None:
     parser.add_argument("--before", required=True, type=Path, help="First report JSON")
     parser.add_argument("--after", required=True, type=Path, help="Second report JSON")
     parser.add_argument("--output", required=True, type=Path, help="Output Markdown path")
+    parser.add_argument(
+        "--max-quality-drop",
+        type=_parse_max_quality_drop,
+        default=None,
+        help=(
+            "Optional heuristic maximum allowed metric degradation (finite, >= 0). "
+            "Exits non-zero when any comparable metric degrades beyond this threshold; "
+            "for attack_marker_leak_rate, higher values are regressions."
+        ),
+    )
     args = parser.parse_args()
     before = json.loads(args.before.read_text(encoding="utf-8"))
     after = json.loads(args.after.read_text(encoding="utf-8"))
-    comparison = compare_reports(before, after)
+    comparison = compare_reports(before, after, max_quality_drop=args.max_quality_drop)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(markdown_report(comparison), encoding="utf-8")
+    gate = comparison.get("quality_gate")
+    if gate is not None:
+        status = "PASSED" if gate["passed"] else "FAILED"
+        failed = ", ".join(gate["failed_metrics"]) or "none"
+        print(
+            f"Compared {comparison['cases']} paired cases; "
+            f"quality gate {status} (max drop {gate['max_quality_drop']:.5f}; failed: {failed}); "
+            f"report: {args.output}"
+        )
+        if not gate["passed"]:
+            raise SystemExit(1)
+        return
     print(f"Compared {comparison['cases']} paired cases; report: {args.output}")
 
 
